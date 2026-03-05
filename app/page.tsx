@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 
 const IMG = "https://unibox.live/wp-content/themes/unibox/images";
 
@@ -35,6 +35,10 @@ export default function Home() {
   const [heroSlide, setHeroSlide] = useState(0);
   const [tSlide, setTSlide] = useState(0);
   const [openFaq, setOpenFaq] = useState(0);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [counter, setCounter] = useState(0);
+  const [counterDone, setCounterDone] = useState(false);
+  const counterRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     const t = setTimeout(() => setLoading(false), 800);
@@ -45,6 +49,8 @@ export default function Home() {
     const onScroll = () => {
       setHeaderFixed(window.scrollY >= 250);
       setShowGoTop(window.scrollY > 750);
+      const totalHeight = document.documentElement.scrollHeight - window.innerHeight;
+      setScrollProgress(totalHeight > 0 ? (window.scrollY / totalHeight) * 100 : 0);
     };
     window.addEventListener("scroll", onScroll);
     return () => window.removeEventListener("scroll", onScroll);
@@ -71,6 +77,30 @@ export default function Home() {
     return () => obs.disconnect();
   }, [loading]);
 
+  // Counter animation for "20+"
+  useEffect(() => {
+    if (counterDone || !counterRef.current) return;
+    const obs = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting && !counterDone) {
+          let current = 0;
+          const target = 20;
+          const step = () => {
+            current += 1;
+            setCounter(current);
+            if (current < target) requestAnimationFrame(step);
+            else setCounterDone(true);
+          };
+          requestAnimationFrame(step);
+          obs.disconnect();
+        }
+      },
+      { threshold: 0.5 }
+    );
+    obs.observe(counterRef.current);
+    return () => obs.disconnect();
+  }, [counterDone, loading]);
+
   useEffect(() => {
     const i = setInterval(() => setHeroSlide((p) => (p + 1) % 3), 3000);
     return () => clearInterval(i);
@@ -83,6 +113,35 @@ export default function Home() {
 
   const scrollToTop = useCallback(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  const handleTilt = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    const card = e.currentTarget;
+    const rect = card.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const centerX = rect.width / 2;
+    const centerY = rect.height / 2;
+    const rotateX = ((y - centerY) / centerY) * -6;
+    const rotateY = ((x - centerX) / centerX) * 6;
+    card.style.transform = `perspective(800px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateY(-10px)`;
+  }, []);
+
+  const handleTiltReset = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    e.currentTarget.style.transform = "";
+  }, []);
+
+  const handleRipple = useCallback((e: React.MouseEvent<HTMLElement>) => {
+    const btn = e.currentTarget;
+    const rect = btn.getBoundingClientRect();
+    const ripple = document.createElement("span");
+    const size = Math.max(rect.width, rect.height);
+    ripple.className = "ripple";
+    ripple.style.width = ripple.style.height = `${size}px`;
+    ripple.style.left = `${e.clientX - rect.left - size / 2}px`;
+    ripple.style.top = `${e.clientY - rect.top - size / 2}px`;
+    btn.appendChild(ripple);
+    setTimeout(() => ripple.remove(), 600);
   }, []);
 
   const screens = ["screenn.png", "screenn-1.png", "screenn-2.png"];
@@ -107,30 +166,33 @@ export default function Home() {
         <div className="loader" />
       </div>
 
+      {/* SCROLL PROGRESS BAR */}
+      <div className="scroll-progress" style={{ width: `${scrollProgress}%` }} />
+
       {/* HEADER */}
       <header className={`site-header${headerFixed ? " fixed" : ""}`}>
         <div className="container-main">
           <div className="header-inner">
-            <a href="#">
-              <Image src={`${IMG}/logo.png`} alt="Unibox" width={140} height={40} priority />
+            <a href="/">
+              <Image src={`${IMG}/logo.png`} alt="Unibox" width={140} height={40} quality={100} priority />
             </a>
             <nav className="nav-desktop">
-              <a href="#" className="nav-link">Home</a>
-              <a href="#features" className="nav-link">Features</a>
-              <a href="#pricing" className="nav-link">Pricing</a>
-              <a href="#integrations" className="nav-link">Integrations</a>
-              <a href="#contact" className="nav-link">Contact Us</a>
+              <a href="/" className="nav-link">Home</a>
+              <a href="/features" className="nav-link">Features</a>
+              <a href="/pricing" className="nav-link">Pricing</a>
+              <a href="/integrations" className="nav-link">Integrations</a>
+              <a href="/contact-us" className="nav-link">Contact Us</a>
             </nav>
             <div className={`toggle-wrap${menuOpen ? " active" : ""}`} onClick={() => setMenuOpen(!menuOpen)}>
               <span className="toggle-bar" />
             </div>
             <div className={`mobile-menu${menuOpen ? " open" : ""}`}>
-              <a href="#" className="nav-link" onClick={() => setMenuOpen(false)}>Home</a>
-              <a href="#features" className="nav-link" onClick={() => setMenuOpen(false)}>Features</a>
-              <a href="#pricing" className="nav-link" onClick={() => setMenuOpen(false)}>Pricing</a>
-              <a href="#integrations" className="nav-link" onClick={() => setMenuOpen(false)}>Integrations</a>
-              <a href="#contact" className="nav-link" onClick={() => setMenuOpen(false)}>Contact Us</a>
-              <a href="#contact" className="nav-btn" onClick={() => setMenuOpen(false)}>GET STARTED</a>
+              <a href="/" className="nav-link" onClick={() => setMenuOpen(false)}>Home</a>
+              <a href="/features" className="nav-link" onClick={() => setMenuOpen(false)}>Features</a>
+              <a href="/pricing" className="nav-link" onClick={() => setMenuOpen(false)}>Pricing</a>
+              <a href="/integrations" className="nav-link" onClick={() => setMenuOpen(false)}>Integrations</a>
+              <a href="/contact-us" className="nav-link" onClick={() => setMenuOpen(false)}>Contact Us</a>
+              <a href="/contact-us" className="nav-btn ripple-wrap" onClick={(e) => { handleRipple(e); setMenuOpen(false); }}>GET STARTED</a>
             </div>
           </div>
         </div>
@@ -145,9 +207,9 @@ export default function Home() {
               <div className="banner_text">
                 <h1>
                   <span className="hero-line">Your Gateway to</span>
-                  <span className="hero-line"><span>AI-Powered</span></span>
+                  <span className="hero-line"><span className="gradient-text">AI-Powered</span></span>
                   <span className="hero-line">
-                    <Image src={`${IMG}/whats.webp`} alt="WhatsApp" width={48} height={48} style={{ display: "inline-block", verticalAlign: "middle", margin: "0 5px" }} />
+                    <Image src={`${IMG}/whats.webp`} alt="WhatsApp" width={48} height={48} quality={100} style={{ display: "inline-block", verticalAlign: "middle", margin: "0 5px" }} />
                     WhatsApp Marketing
                   </span>
                 </h1>
@@ -157,21 +219,21 @@ export default function Home() {
                   Lead Management... &nbsp;&nbsp; Integrations... &nbsp;&nbsp; Calling... &nbsp;&nbsp; Auto Dialer... &nbsp;&nbsp; Drip Marketing... &nbsp;&nbsp; Custom Reports...
                 </span>
               </div>
-              <a href="#contact" className="puprple_btn" data-aos="fade-right" style={{ transitionDuration: "1.4s" }}>Get Started</a>
+              <a href="/contact-us" className="puprple_btn ripple-wrap" data-aos="fade-right" style={{ transitionDuration: "1.4s" }} onClick={handleRipple}>Get Started</a>
             </div>
 
             <div className="banner-right" data-aos="fade-in" style={{ transitionDuration: "1.5s" }}>
               <div className="banner_slider">
                 <div className="floating_icon left">
-                  <Image src={`${IMG}/message_icon.png`} alt="" width={160} height={160} />
+                  <Image src={`${IMG}/message_icon.png`} alt="" width={160} height={160} quality={100} />
                 </div>
                 <div className="floating_icon right">
-                  <Image src={`${IMG}/shield_icon.png`} alt="" width={160} height={160} />
+                  <Image src={`${IMG}/shield_icon.png`} alt="" width={160} height={160} quality={100} />
                 </div>
                 <div className="frame_slides">
                   {screens.map((s, i) => (
                     <div key={i} className={`frame_slide${heroSlide === i ? " active" : ""}`}>
-                      <Image src={`${IMG}/${s}`} alt={`Screen ${i + 1}`} width={305} height={610} />
+                      <Image src={`${IMG}/${s}`} alt={`Screen ${i + 1}`} width={305} height={610} quality={100} />
                     </div>
                   ))}
                 </div>
@@ -187,19 +249,30 @@ export default function Home() {
             </div>
           </div>
         </div>
+        <div className="banner_wave_wrap">
+          <svg viewBox="0 0 1440 180" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="waveGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#F6F4FE" />
+                <stop offset="100%" stopColor="#D0C5FD" />
+              </linearGradient>
+            </defs>
+            <path fill="url(#waveGrad)" d="M0,0 C300,180 600,180 720,100 C840,20 1100,180 1440,0 L1440,180 L0,180 Z" />
+          </svg>
+        </div>
       </section>
 
       {/* TRUSTED */}
       <section className="row_am">
         <div className="container-main">
           <div className="section_title" data-aos="fade-up" style={{ transitionDuration: "1.5s" }}>
-            <h2>Join <span>20+ </span>Indian Companies Transforming Marketing</h2>
+            <h2>Join <span ref={counterRef}>{counter}+ </span>Indian Companies Transforming Marketing</h2>
           </div>
           <div className="logo_slider" data-aos="fade-in" style={{ transitionDuration: "1.5s" }}>
             <div className="logo_track">
               {["jkkn.png","instanews.png","jicate.png","electwin.png","local.png","jkkn.png","instanews.png","jicate.png","electwin.png","local.png"].map((s, i) => (
                 <div key={i} className="logo_item">
-                  <Image src={`${IMG}/${s}`} alt="" width={120} height={50} />
+                  <Image src={`${IMG}/${s}`} alt="" width={120} height={50} quality={100} />
                 </div>
               ))}
             </div>
@@ -217,21 +290,21 @@ export default function Home() {
           <div className="feature_detail">
             <div className="feature_box left_data">
               <div className="data_block" data-aos="fade-right" style={{ transitionDuration: "1.5s" }}>
-                <div className="icon"><Image src={`${IMG}/secure_data.png`} alt="" width={100} height={100} /></div>
+                <div className="icon"><Image src={`${IMG}/secure_data.png`} alt="" width={100} height={100} quality={100} /></div>
                 <div><h4>Personalized Engagement</h4><p>Connect with your audience with UNIBOX&apos;s <b>AI-driven</b> WhatsApp messaging.</p></div>
               </div>
               <div className="data_block" data-aos="fade-right" style={{ transitionDuration: "1.5s" }}>
-                <div className="icon"><Image src={`${IMG}/functional.png`} alt="" width={100} height={100} /></div>
+                <div className="icon"><Image src={`${IMG}/functional.png`} alt="" width={100} height={100} quality={100} /></div>
                 <div><h4>24/7 AI Chatbot Support</h4><p>Engage leads at all hours, nurturing relationships with real-time, intelligent responses.</p></div>
               </div>
             </div>
             <div className="feature_box right_data">
               <div className="data_block" data-aos="fade-left" style={{ transitionDuration: "1.5s" }}>
-                <div className="icon"><Image src={`${IMG}/live-chat.png`} alt="" width={100} height={100} /></div>
+                <div className="icon"><Image src={`${IMG}/live-chat.png`} alt="" width={100} height={100} quality={100} /></div>
                 <div><h4>One-Click Outreach</h4><p>Simplify your marketing efforts with <b>one-click</b> WhatsApp messaging, reaching multiple leads instantly.</p></div>
               </div>
               <div className="data_block" data-aos="fade-left" style={{ transitionDuration: "1.5s" }}>
-                <div className="icon"><Image src={`${IMG}/support.png`} alt="" width={100} height={100} /></div>
+                <div className="icon"><Image src={`${IMG}/support.png`} alt="" width={100} height={100} quality={100} /></div>
                 <div><h4>In-Depth Analytics &amp; Reporting</h4><p>Gain valuable insights into team performance, call tracking, sales trends, and custom reporting, all from UNIBOX&apos;s user-friendly dashboard.</p></div>
               </div>
             </div>
@@ -258,7 +331,7 @@ export default function Home() {
                 { img: "others.webp", t: "Others", d: "IndiaMart, justdial and 16 other portals", delay: "400" },
               ].map((x) => (
                 <div key={x.t} className="why_box" data-aos="fade-up" data-aos-delay={x.delay} style={{ transitionDuration: "1.5s" }}>
-                  <div className="icon"><Image src={`${IMG}/${x.img}`} alt={x.t} width={180} height={180} /></div>
+                  <div className="icon"><Image src={`${IMG}/${x.img}`} alt={x.t} width={200} height={200} quality={100} /></div>
                   <h3>{x.t}</h3>
                   <p>{x.d}</p>
                 </div>
@@ -290,10 +363,10 @@ export default function Home() {
             </div>
             <div className="modern_right" data-aos="fade-in" style={{ transitionDuration: "1.5s" }}>
               <div className="ui_images">
-                <Image src={`${IMG}/modern01.png`} alt="" width={320} height={360} className="moving_position_animatin" style={{ width: "320px", height: "auto" }} />
-                <Image src={`${IMG}/secure_data.png`} alt="" width={100} height={100} className="moving_position_animatin float_img" style={{ animationDelay: "1s", width: "100px", height: "100px" }} />
-                <Image src={`${IMG}/modern02.png`} alt="" width={190} height={190} className="moving_position_animatin float_img" style={{ animationDelay: "2s", width: "190px", height: "auto" }} />
-                <Image src={`${IMG}/modern03.png`} alt="" width={250} height={200} className="moving_position_animatin float_img" style={{ animationDelay: "3s", width: "250px", height: "auto" }} />
+                <Image src={`${IMG}/modern01.png`} alt="" width={320} height={360} quality={100} className="moving_position_animatin" style={{ width: "320px", height: "auto" }} />
+                <Image src={`${IMG}/secure_data.png`} alt="" width={100} height={100} quality={100} className="moving_position_animatin float_img" style={{ animationDelay: "1s", width: "100px", height: "100px" }} />
+                <Image src={`${IMG}/modern02.png`} alt="" width={190} height={190} quality={100} className="moving_position_animatin float_img" style={{ animationDelay: "2s", width: "190px", height: "auto" }} />
+                <Image src={`${IMG}/modern03.png`} alt="" width={250} height={200} quality={100} className="moving_position_animatin float_img" style={{ animationDelay: "3s", width: "250px", height: "auto" }} />
               </div>
             </div>
           </div>
@@ -371,7 +444,7 @@ export default function Home() {
               { img: "chat.webp", t: "Chatbot", d: "To engage with leads 24x7" },
               { img: "broadcasting.webp", t: "Broadcasting", d: "To Engage multiple leads in one click" },
             ].map((x, i) => (
-              <div key={x.t} className="story_box" data-aos="fade-up" data-aos-delay={String(i * 100)} style={{ transitionDuration: "1.5s" }}>
+              <div key={x.t} className="story_box" data-aos="fade-up" data-aos-delay={String(i * 100)} style={{ transitionDuration: "1.5s" }} onMouseMove={handleTilt} onMouseLeave={handleTiltReset}>
                 <div className="story_img">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={`${IMG}/${x.img}`} alt={x.t} />
@@ -401,7 +474,7 @@ export default function Home() {
                   <Stars />
                   <p className="review">&ldquo; {t.text} &rdquo;</p>
                   <div className="testimonial_img">
-                    <Image src={`${IMG}/${t.img}`} alt={t.name} width={70} height={70} />
+                    <Image src={`${IMG}/${t.img}`} alt={t.name} width={90} height={90} quality={100} />
                   </div>
                   <h3>{t.name}</h3>
                 </div>
@@ -424,7 +497,7 @@ export default function Home() {
             <div className="footer_grid">
               <div>
                 <div className="footer_logo">
-                  <Image src={`${IMG}/footer_logo.png`} alt="Unibox" width={140} height={40} />
+                  <Image src={`${IMG}/footer_logo.png`} alt="Unibox" width={140} height={40} quality={100} />
                 </div>
                 <ul>
                   <li><a href="mailto:admin@unibox.jicate.solutions">admin@unibox.jicate.solutions</a></li>
@@ -434,11 +507,11 @@ export default function Home() {
               <div>
                 <h3>Useful Links</h3>
                 <ul>
-                  <li><a href="#">Home</a></li>
-                  <li><a href="#features">Features</a></li>
-                  <li><a href="#integrations">Integrations</a></li>
-                  <li><a href="#pricing">Pricing</a></li>
-                  <li><a href="#contact">Contact us</a></li>
+                  <li><a href="/">Home</a></li>
+                  <li><a href="/features">Features</a></li>
+                  <li><a href="/integrations">Integrations</a></li>
+                  <li><a href="/pricing">Pricing</a></li>
+                  <li><a href="/contact-us">Contact us</a></li>
                 </ul>
               </div>
               <div>
@@ -482,7 +555,7 @@ export default function Home() {
 
       {/* GO TO TOP */}
       <div className={`go_top${showGoTop ? " visible" : ""}`} onClick={scrollToTop}>
-        <Image src={`${IMG}/go_top.png`} alt="Go to top" width={40} height={40} />
+        <Image src={`${IMG}/go_top.png`} alt="Go to top" width={40} height={40} quality={100} />
       </div>
     </>
   );
